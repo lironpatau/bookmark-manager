@@ -15,11 +15,14 @@ function saveBookmarks(bookmarks) {
 function normalizeUrl(raw) {
   const trimmed = raw.trim();
   if (!trimmed) return null;
+  const allowed = ['https:', 'http:'];
   try {
-    return new URL(trimmed).href;
+    const parsed = new URL(trimmed);
+    return allowed.includes(parsed.protocol) ? parsed.href : null;
   } catch {
     try {
-      return new URL('https://' + trimmed).href;
+      const parsed = new URL('https://' + trimmed);
+      return allowed.includes(parsed.protocol) ? parsed.href : null;
     } catch {
       return null;
     }
@@ -68,7 +71,7 @@ function renderBookmarks(query = '') {
   }
 
   list.innerHTML = bookmarks.map((bm) => `
-    <li class="bookmark-item" data-index="${all.indexOf(bm)}">
+    <li class="bookmark-item">
       <img class="favicon" src="${getFaviconUrl(bm.url)}" alt="" aria-hidden="true"
            onerror="this.style.visibility='hidden'" />
       <div class="bookmark-info">
@@ -76,7 +79,7 @@ function renderBookmarks(query = '') {
            title="${escHtml(bm.title)}">${escHtml(bm.title)}</a>
         <span class="bookmark-url">${escHtml(bm.url)}</span>
       </div>
-      <button class="btn-delete" data-index="${all.indexOf(bm)}" aria-label="Delete ${escHtml(bm.title)}" title="Delete">&#x2715;</button>
+      <button class="btn-delete" data-id="${escHtml(bm.id)}" aria-label="Delete ${escHtml(bm.title)}" title="Delete">&#x2715;</button>
     </li>
   `).join('');
 }
@@ -99,7 +102,7 @@ document.getElementById('add-form').addEventListener('submit', (e) => {
   errorMsg.textContent = '';
 
   const bookmarks = loadBookmarks();
-  bookmarks.unshift({ url, title, added: Date.now() });
+  bookmarks.unshift({ id: crypto.randomUUID(), url, title, added: Date.now() });
   saveBookmarks(bookmarks);
 
   document.getElementById('search-input').value = '';
@@ -113,8 +116,10 @@ document.getElementById('add-form').addEventListener('submit', (e) => {
 document.getElementById('bookmark-list').addEventListener('click', (e) => {
   const btn = e.target.closest('.btn-delete');
   if (!btn) return;
-  const idx = parseInt(btn.dataset.index, 10);
+  const id = btn.dataset.id;
   const bookmarks = loadBookmarks();
+  const idx = bookmarks.findIndex(bm => bm.id === id);
+  if (idx === -1) return;
   bookmarks.splice(idx, 1);
   saveBookmarks(bookmarks);
   renderBookmarks(document.getElementById('search-input').value);
